@@ -1,0 +1,50 @@
+name: profile-cards
+
+# Draws the stats, languages, trophies and snake cards and publishes them to the
+# `output` branch. If any step fails nothing is published, so the README keeps
+# showing the last good cards instead of a broken image.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/**", ".github/workflows/profile-cards.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-cards
+  cancel-in-progress: true
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stats, languages, trophies
+        # Optional secret METRICS_TOKEN (a read-only token) lets the cards count private repos too.
+        env:
+          GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
+        run: python3 scripts/render.py dynamic dist
+
+      - name: Contribution snake
+        uses: Platane/snk@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/snake-dark.svg?palette=github-dark&color_snake=#fafafa&color_dots=#161616,#2e2e2e,#525252,#8a8a8a,#d4d4d4
+            dist/snake-light.svg?palette=github-light&color_snake=#0a0a0a&color_dots=#f4f4f5,#d4d4d8,#a1a1aa,#52525b,#18181b
+
+      - name: Publish to the output branch
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+          commit_message: "Update profile cards"
+          jekyll: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
